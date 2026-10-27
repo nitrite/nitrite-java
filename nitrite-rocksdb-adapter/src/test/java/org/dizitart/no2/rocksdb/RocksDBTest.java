@@ -39,6 +39,7 @@ import java.util.*;
 import static org.dizitart.no2.integration.TestUtil.deleteDb;
 import static org.dizitart.no2.integration.TestUtil.getRandomTempDbFile;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 
 /**
  * @author Anindya Chatterjee
@@ -285,5 +286,31 @@ public class RocksDBTest {
         while (floorKey != null) {
             floorKey = testLevelDBMap.lowerKey(floorKey);
         }
+    }
+
+    @Test
+    public void testGetHitsMissesAndRemovals() {
+        NitriteMap<Long, String> map = db.getStore().openMap("testGetHitsAndMisses", Long.class, String.class);
+        for (long i = 0; i < 1000; i++) {
+            map.put(i, "value-" + i);
+        }
+        map.remove(7L);
+
+        assertEquals("value-42", map.get(42L));
+        assertNull(map.get(7L));
+        assertNull(map.get(5000L));
+
+        // reopening moves the data out of the memtable, so reads go through the SST files
+        db.close();
+        db = Nitrite.builder()
+            .loadModule(RocksDBModule.withConfig().filePath(fileName).build())
+            .fieldSeparator(".")
+            .openOrCreate();
+        map = db.getStore().openMap("testGetHitsAndMisses", Long.class, String.class);
+
+        assertEquals("value-42", map.get(42L));
+        assertEquals("value-999", map.get(999L));
+        assertNull(map.get(7L));
+        assertNull(map.get(5000L));
     }
 }
