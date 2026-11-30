@@ -15,6 +15,14 @@ document store. It supports both in-memory and file based persistent store.
 
 Nitrite is an embedded database ideal for desktop, mobile or small web applications.
 
+## Nitrite in other languages
+
+| Language | Package | Repo |
+|---|---|---|
+| Java/Kotlin | [org.dizitart:nitrite](https://central.sonatype.com/artifact/org.dizitart/nitrite) on Maven Central | this repo |
+| Rust | [nitrite](https://crates.io/crates/nitrite) on crates.io | https://github.com/nitrite/nitrite-rust |
+| Flutter/Dart | [nitrite](https://pub.dev/packages/nitrite) on pub.dev | https://github.com/nitrite/nitrite-flutter |
+
 **It features**:
 
 - Embedded, serverless
@@ -34,10 +42,6 @@ Nitrite is an embedded database ideal for desktop, mobile or small web applicati
 
 Nitrite has a kotlin extension called **Potassium Nitrite** for kotlin developers.
 Visit [here](https://github.com/nitrite/nitrite-java/tree/main/potassium-nitrite) for more details.
-
-## Flutter Version
-
-If you are looking for Nitrite for Flutter/Dart, head over to [nitrite-flutter](https://github.com/nitrite/nitrite-flutter).
 
 ## Deprecation Notice
 
