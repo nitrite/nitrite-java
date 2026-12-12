@@ -4,6 +4,7 @@
 [![CodeQL](https://github.com/nitrite/nitrite-java/actions/workflows/codeql-analysis.yml/badge.svg?branch=main)](https://github.com/nitrite/nitrite-java/actions/workflows/codeql-analysis.yml)
 [![codecov](https://codecov.io/gh/nitrite/nitrite-java/branch/main/graph/badge.svg)](https://codecov.io/gh/nitrite/nitrite-java)
 [![javadoc](https://javadoc.io/badge2/org.dizitart/nitrite/javadoc.svg)](https://javadoc.io/doc/org.dizitart/nitrite) 
+[![Maven Central](https://img.shields.io/maven-central/v/org.dizitart/nitrite)](https://central.sonatype.com/artifact/org.dizitart/nitrite)
 [![Discord](https://img.shields.io/discord/1565965879177519118?logo=discord&logoColor=white&label=Discord&color=5865F2)](https://discord.dizitart.com)
 
 <p align="center">
@@ -63,7 +64,7 @@ To use Nitrite in any Java application, first add the nitrite bill of materials,
         <dependency>
             <groupId>org.dizitart</groupId>
             <artifactId>nitrite-bom</artifactId>
-            <version>[latest version]</version>
+            <version>5.4.2</version>
             <scope>import</scope>
             <type>pom</type>
         </dependency>
@@ -87,7 +88,7 @@ To use Nitrite in any Java application, first add the nitrite bill of materials,
 
 ```groovy
 
-implementation(platform("org.dizitart:nitrite-bom:[latest version]"))
+implementation(platform("org.dizitart:nitrite-bom:5.4.2"))
     
 implementation 'org.dizitart:nitrite'
 implementation 'org.dizitart:nitrite-mvstore-adapter'
@@ -109,18 +110,20 @@ MVStoreModule storeModule = MVStoreModule.withConfig()
     .compress(true)
     .build();
 
-// or a rocksdb based storage module
-RocksDBModule storeModule = RocksDBModule.withConfig()
-    .filePath("/tmp/test.db")
-    .build();
-
-
 // initialization using builder
 Nitrite db = Nitrite.builder()
         .loadModule(storeModule)
-        .loadModule(new JacksonMapperModule())  // optional
+        .loadModule(new JacksonMapperModule())  // optional, needs nitrite-jackson-mapper
         .openOrCreate("user", "password");
 
+```
+
+Alternatively, use a RocksDB backed storage module (needs `nitrite-rocksdb-adapter`) and load it in place of the MVStore module:
+
+```java
+RocksDBModule storeModule = RocksDBModule.withConfig()
+    .filePath("/tmp/test.db")
+    .build();
 ```
 
 **Create a Collection**
@@ -140,9 +143,9 @@ ObjectRepository<Employee> repository = db.getRepository(Employee.class);
 
 @Entity(value = "retired-employee",     // entity name (optional), 
     indices = {
-        @Index(value = "firstName", type = IndexType.NON_UNIQUE),
-        @Index(value = "lastName", type = IndexType.NON_UNIQUE),
-        @Index(value = "note", type = IndexType.FULL_TEXT),
+        @Index(fields = "firstName", type = IndexType.NON_UNIQUE),
+        @Index(fields = "lastName", type = IndexType.NON_UNIQUE),
+        @Index(fields = "note", type = IndexType.FULL_TEXT),
 })
 public class Employee implements Serializable {
     // provides id field to uniquely identify an object inside an ObjectRepository
@@ -162,6 +165,8 @@ public class Employee implements Serializable {
 **CRUD Operations**
 
 ```java
+import static org.dizitart.no2.collection.Document.createDocument;
+import static org.dizitart.no2.filters.FluentFilter.where;
 
 // create a document to populate data
 Document doc = Document.createDocument("firstName", "John")
@@ -175,7 +180,7 @@ Document doc = Document.createDocument("firstName", "John")
 collection.insert(doc);
 
 // find a document
-collection.find(where("firstName").eq("John").and(where("lastName").eq("Doe"));
+collection.find(where("firstName").eq("John").and(where("lastName").eq("Doe")));
 
 // update the document
 collection.update(where("firstName").eq("John"), createDocument("lastName", "Wick"));
@@ -196,6 +201,7 @@ repository.insert(emp);
 **Create Indices**
 
 ```java
+import static org.dizitart.no2.index.IndexOptions.indexOptions;
 
 // create document index
 collection.createIndex(indexOptions(IndexType.NON_UNIQUE), "firstName", "lastName"); // compound index
@@ -213,7 +219,7 @@ repository.createIndex(indexOptions(IndexType.NON_UNIQUE), "firstName");
 DocumentCursor cursor = collection.find(
     where("firstName").eq("John")               // firstName == John
     .and(
-        where("data").elemMatch("$".lt(4))      // AND elements of data array is less than 4
+        where("data").elemMatch(where("$").lt(4))      // AND elements of data array is less than 4
             .and(
                 where("note").text("quick")     // AND note field contains string 'quick' using full-text index
         )       
@@ -228,8 +234,8 @@ for (Document document : cursor) {
 Document document = collection.getById(nitriteId);
 
 // query an object repository and create the first result
-Cursor<Employee> cursor = repository.find(where("firstName").eq("John"));
-Employee employee = cursor.firstOrNull();
+Cursor<Employee> employees = repository.find(where("firstName").eq("John"));
+Employee employee = employees.firstOrNull();
 
 ```
 
@@ -238,14 +244,16 @@ Employee employee = cursor.firstOrNull();
 ```java
 try (Session session = db.createSession()) {
     try (Transaction transaction = session.beginTransaction()) {
-        NitriteCollection txCol = transaction.getCollection("test");
+        try {
+            NitriteCollection txCol = transaction.getCollection("test");
 
-        Document document = createDocument("firstName", "John");
-        txCol.insert(document);
+            Document document = createDocument("firstName", "John");
+            txCol.insert(document);
 
-        transaction.commit();
-    } catch (TransactionException e) {
-        transaction.rollback();
+            transaction.commit();
+        } catch (TransactionException e) {
+            transaction.rollback();
+        }
     }
 }
 
