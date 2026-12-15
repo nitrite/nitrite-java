@@ -399,6 +399,8 @@ mvn clean install
 
 ```
 
+Every build leaves a `target/` folder behind. If you have a lot of Maven or Gradle projects lying around, [Kruftle](https://github.com/dizitart/kruftle) (free and open source, also from Dizitart) finds their build folders across your machine and clears them by running each project's own `mvn clean` or `./gradlew clean`.
+
 ## Support / Feedback
 
 For issues with, questions about, or feedback create a [discussion](https://github.com/orgs/nitrite/discussions).
