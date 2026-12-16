@@ -29,7 +29,6 @@ import java.io.ObjectOutputStream;
 import java.io.Serializable;
 import java.lang.reflect.Array;
 import java.lang.reflect.Modifier;
-import java.text.MessageFormat;
 import java.util.*;
 
 import static org.dizitart.no2.collection.NitriteId.*;
@@ -77,7 +76,7 @@ class NitriteDocument extends LinkedHashMap<String, Object> implements Document 
         // if field name contains field separator, split the fields, and put the value
         // accordingly associated with th embedded field.
         if (isEmbedded(field)) {
-            String regex = MessageFormat.format("\\{0}", NitriteConfig.getFieldSeparator());
+            String regex = "\\" + NitriteConfig.getFieldSeparator();
             String[] splits = field.split(regex);
             deepPut(splits, value);
         } else {
@@ -148,7 +147,7 @@ class NitriteDocument extends LinkedHashMap<String, Object> implements Document 
         if (isEmbedded(field)) {
             // if the field is an embedded field,
             // run a deep scan and remove the last field
-            String regex = MessageFormat.format("\\{0}", NitriteConfig.getFieldSeparator());
+            String regex = "\\" + NitriteConfig.getFieldSeparator();
             String[] splits = field.split(regex);
             deepRemove(splits);
         } else {
@@ -523,7 +522,7 @@ class NitriteDocument extends LinkedHashMap<String, Object> implements Document 
     }
 
     private Object getByEmbeddedKey(String embeddedKey) {
-        String regex = MessageFormat.format("\\{0}", NitriteConfig.getFieldSeparator());
+        String regex = "\\" + NitriteConfig.getFieldSeparator();
 
         // split the key
         String[] path = embeddedKey.split(regex);

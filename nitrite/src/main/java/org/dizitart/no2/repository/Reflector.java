@@ -24,7 +24,6 @@ import org.dizitart.no2.repository.annotations.InheritIndices;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Iterator;
@@ -63,7 +62,7 @@ class Reflector {
     }
 
     public <T> Field getEmbeddedField(Class<T> startingClass, String embeddedField) {
-        String regex = MessageFormat.format("\\{0}", NitriteConfig.getFieldSeparator());
+        String regex = "\\" + NitriteConfig.getFieldSeparator();
         String[] split = embeddedField.split(regex, 2);
         String key = split[0];
         String remaining = split.length == 2 ? split[1] : "";
