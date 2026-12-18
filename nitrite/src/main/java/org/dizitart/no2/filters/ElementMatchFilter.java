@@ -368,16 +368,14 @@ class ElementMatchFilter extends ComparableFilter {
     }
 
     private boolean matchRegex(Object item, Filter filter) {
-        String value = (String) ((RegexFilter) filter).getValue();
+        Pattern pattern = ((RegexFilter) filter).getPattern();
         if (item instanceof String) {
-            Pattern pattern = Pattern.compile(value);
             Matcher matcher = pattern.matcher((String) item);
             return matcher.find();
         } else if (item instanceof Document) {
             Document document = (Document) item;
             Object docValue = document.get(((RegexFilter) filter).getField());
             if (docValue instanceof String) {
-                Pattern pattern = Pattern.compile(value);
                 Matcher matcher = pattern.matcher((String) docValue);
                 return matcher.find();
             } else {
