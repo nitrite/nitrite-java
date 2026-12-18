@@ -35,6 +35,10 @@ class RegexFilter extends FieldBasedFilter {
         pattern = Pattern.compile(value);
     }
 
+    Pattern getPattern() {
+        return pattern;
+    }
+
     @Override
     public boolean apply(Pair<NitriteId, Document> element) {
         Document document = element.getSecond();
