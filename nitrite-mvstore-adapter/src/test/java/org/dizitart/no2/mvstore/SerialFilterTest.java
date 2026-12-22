@@ -9,6 +9,8 @@ import org.junit.After;
 import org.junit.Test;
 
 import java.io.File;
+import java.util.Calendar;
+import java.util.TimeZone;
 
 import static org.dizitart.no2.integration.TestUtil.getRandomTempDbFile;
 import static org.junit.Assert.*;
@@ -93,6 +95,19 @@ public class SerialFilterTest {
             builder.append(t.getMessage()).append('\n');
         }
         return builder.toString();
+    }
+
+    @Test
+    public void readsCalendarAfterReopen() {
+        Calendar calendar = Calendar.getInstance(TimeZone.getTimeZone("Europe/Berlin"));
+        try (Nitrite db = open(null)) {
+            db.getCollection("notes").insert(Document.createDocument("created", calendar));
+        }
+
+        try (Nitrite db = open(null)) {
+            Document doc = db.getCollection("notes").find().firstOrNull();
+            assertEquals(calendar, doc.get("created"));
+        }
     }
 
     @Test

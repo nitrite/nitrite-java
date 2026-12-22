@@ -21,7 +21,9 @@ import org.junit.Test;
 
 import java.io.ByteArrayOutputStream;
 import java.io.ObjectOutputStream;
+import java.util.Calendar;
 import java.util.LinkedHashMap;
+import java.util.TimeZone;
 
 import static org.junit.Assert.*;
 
@@ -60,5 +62,8 @@ public class NitriteObjectInputStreamTest {
         LinkedHashMap<String, Object> doc = new LinkedHashMap<>();
         doc.put("k", 42L);
         assertEquals(doc, NitriteDataType.deserialize(serialize(doc)));
+
+        Calendar calendar = Calendar.getInstance(TimeZone.getTimeZone("Europe/Berlin"));
+        assertEquals(calendar, NitriteDataType.deserialize(serialize(calendar)));
     }
 }
