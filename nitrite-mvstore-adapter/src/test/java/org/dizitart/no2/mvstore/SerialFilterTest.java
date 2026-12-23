@@ -10,6 +10,7 @@ import org.junit.Test;
 
 import java.io.File;
 import java.util.Calendar;
+import java.util.Locale;
 import java.util.TimeZone;
 
 import static org.dizitart.no2.integration.TestUtil.getRandomTempDbFile;
@@ -99,7 +100,7 @@ public class SerialFilterTest {
 
     @Test
     public void readsCalendarAfterReopen() {
-        Calendar calendar = Calendar.getInstance(TimeZone.getTimeZone("Europe/Berlin"));
+        Calendar calendar = Calendar.getInstance(TimeZone.getTimeZone("Europe/Berlin"), Locale.US);
         try (Nitrite db = open(null)) {
             db.getCollection("notes").insert(Document.createDocument("created", calendar));
         }
