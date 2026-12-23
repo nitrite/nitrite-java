@@ -6,6 +6,10 @@ import org.dizitart.no2.common.DBValue;
 import org.dizitart.no2.exceptions.NitriteIOException;
 import org.junit.Test;
 
+import java.util.Calendar;
+import java.util.Locale;
+import java.util.TimeZone;
+
 import static org.junit.Assert.*;
 
 /**
@@ -32,6 +36,8 @@ public class DBValueSerializerFilterTest {
     public void testLegitKeysRoundTrip() {
         KryoObjectFormatter formatter = new KryoObjectFormatter();
         DBValue value = new DBValue("abc");
+        assertEquals(value, formatter.decodeKey(formatter.encodeKey(value), DBValue.class));
+        value = new DBValue(Calendar.getInstance(TimeZone.getTimeZone("Europe/Berlin"), Locale.US));
         assertEquals(value, formatter.decodeKey(formatter.encodeKey(value), DBValue.class));
         DBNull nul = DBNull.getInstance();
         assertNotNull(formatter.decodeKey(formatter.encodeKey(nul), DBNull.class));
