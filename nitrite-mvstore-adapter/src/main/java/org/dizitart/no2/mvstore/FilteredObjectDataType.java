@@ -41,8 +41,10 @@ class FilteredObjectDataType extends ObjectDataType {
     private static final int LAST_PRIMITIVE_CLASS_ID = 7;
 
     // kotlin.collections covers the serializable kotlin stdlib collections (EmptyList,
-    // EmptySet, EmptyMap, builders) stored by kotlin apps through emptyList() and friends
-    private static final String DEFAULT_ALLOWED = "org.dizitart.no2.**;java.**;kotlin.collections.**";
+    // EmptySet, EmptyMap, builders) stored by kotlin apps through emptyList() and friends;
+    // java.util.Calendar writes its time zone as a sun.util.calendar.ZoneInfo
+    private static final String DEFAULT_ALLOWED =
+        "org.dizitart.no2.**;java.**;sun.util.calendar.ZoneInfo;kotlin.collections.**";
 
     private final ObjectInputFilter filter;
 

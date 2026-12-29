@@ -336,7 +336,8 @@ public class ObjectUtils {
         String element = className.replaceFirst("^\\[+L(.*);$", "$1");
         if (element.startsWith("[")) return true;
 
-        String patterns = "org.dizitart.no2.**;java.**;kotlin.collections.**"
+        // java.util.Calendar writes its time zone as a sun.util.calendar.ZoneInfo
+        String patterns = "org.dizitart.no2.**;java.**;sun.util.calendar.ZoneInfo;kotlin.collections.**"
             + (allowedClasses == null || allowedClasses.isEmpty() ? "" : ";" + allowedClasses);
         for (String pattern : patterns.split(";")) {
             pattern = pattern.trim();

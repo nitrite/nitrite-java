@@ -41,7 +41,7 @@ public class NitriteObjectInputStream extends ObjectInputStream {
      * is rejected. See GHSA-9297-g93h-86gg.
      */
     static final ObjectInputFilter SERIAL_FILTER = ObjectInputFilter.Config.createFilter(
-        "maxdepth=32;org.dizitart.no2.**;java.**;kotlin.collections.**;!*");
+        "maxdepth=32;org.dizitart.no2.**;java.**;sun.util.calendar.ZoneInfo;kotlin.collections.**;!*");
 
     static {
         migrationMap.put("org.dizitart.no2.Security$UserCredential", Compat.UserCredential.class);
