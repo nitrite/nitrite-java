@@ -65,6 +65,11 @@ public class NitriteTextIndexer implements NitriteIndexer {
     }
 
     @Override
+    public NitriteIndexer newTransactionalIndexer() {
+        return getClass() == NitriteTextIndexer.class ? new NitriteTextIndexer(textTokenizer) : null;
+    }
+
+    @Override
     public void validateIndex(Fields fields) {
         if (fields.getFieldNames().size() > 1) {
             throw new IndexingException("Text index can only be created on a single field");

@@ -156,6 +156,22 @@ public class NitriteConfig implements AutoCloseable {
     }
 
     /**
+     * Loads fresh indexers supplied by the primary configuration for a transaction.
+     * @param source the primary configuration
+     */
+    protected final void loadTransactionalIndexers(NitriteConfig source) {
+        for (NitriteIndexer indexer : source.pluginManager.getIndexerMap().values()) {
+            NitriteIndexer transactional = indexer.newTransactionalIndexer();
+            if (transactional != null) {
+                if (transactional == indexer || !indexer.getIndexType().equals(transactional.getIndexType())) {
+                    throw new IllegalStateException("Expected a fresh transaction indexer for " + indexer.getIndexType());
+                }
+                loadModule(NitriteModule.module(transactional));
+            }
+        }
+    }
+
+    /**
      * Adds a migration step to the configuration. A migration step is a process of
      * updating the database from one version to another. If the database is already
      * initialized, then migration steps cannot be added.
