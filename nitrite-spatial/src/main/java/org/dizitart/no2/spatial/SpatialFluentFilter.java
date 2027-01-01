@@ -83,6 +83,7 @@ public class SpatialFluentFilter {
     /**
      * Creates a spatial filter which matches documents where the spatial data
      * of a field is near the specified point.
+     * A point with Web Mercator SRID (EPSG:3857) uses planar distance in coordinate units.
      *
      * @param point    the point to check proximity to
      * @param distance the maximum distance to consider

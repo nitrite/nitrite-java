@@ -43,6 +43,19 @@ import static org.junit.Assert.assertTrue;
 public class GeodesicNearFilterTest extends BaseSpatialTest {
 
     @Test
+    public void testNearFilterWithWebMercatorSrid() throws ParseException {
+        WKTReader reader = new WKTReader();
+        Point center = (Point) reader.read("POINT (10 10)");
+        center.setSRID(3857);
+        NitriteCollection collection = db.getCollection("projected_near_test");
+        collection.createIndex(IndexOptions.indexOptions(SPATIAL_INDEX), "location");
+        collection.insert(createDocument("location", reader.read("POINT (11 11)")),
+            createDocument("location", reader.read("POINT (30 30)")));
+
+        assertEquals(1, collection.find(where("location").near(center, 3.0)).size());
+    }
+
+    @Test
     public void testNearFilterAtEquator() throws ParseException {
         WKTReader reader = new WKTReader();
         
