@@ -10,6 +10,7 @@ import org.dizitart.no2.rocksdb.formatter.ObjectFormatter;
 import org.dizitart.no2.store.NitriteMap;
 import org.dizitart.no2.store.NitriteStore;
 import org.rocksdb.ColumnFamilyHandle;
+import org.rocksdb.Holder;
 import org.rocksdb.RocksDB;
 import org.rocksdb.RocksIterator;
 import org.rocksdb.util.BytewiseComparator;
@@ -77,7 +78,13 @@ public class RocksDBMap<K, V> implements NitriteMap<K, V> {
     public V get(K k) {
         try {
             byte[] key = objectFormatter.encodeKey(k);
-            byte[] value = rocksDB.get(columnFamilyHandle, key);
+            // keyMayExist answers from memory alone: a definite miss returns false and a value already
+            // in the memtable or block cache fills the holder, so get() only runs when a read is needed
+            Holder<byte[]> holder = new Holder<>();
+            if (!rocksDB.keyMayExist(columnFamilyHandle, key, holder)) {
+                return null;
+            }
+            byte[] value = holder.getValue() != null ? holder.getValue() : rocksDB.get(columnFamilyHandle, key);
             if (value == null) {
                 return null;
             }
