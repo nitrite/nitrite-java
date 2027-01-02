@@ -13,6 +13,7 @@ class TransactionConfig extends NitriteConfig {
     public TransactionConfig(NitriteConfig config) {
         super();
         this.config = config;
+        loadTransactionalIndexers(config);
     }
 
     @Override

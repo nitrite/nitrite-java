@@ -18,10 +18,12 @@ import java.util.Set;
 class TransactionalRTree<Key extends BoundingBox, Value> implements NitriteRTree<Key, Value> {
     private final Map<SpatialKey, Key> map;
     private final NitriteRTree<Key, Value> primary;
+    private final Set<NitriteId> removed;
 
     public TransactionalRTree(NitriteRTree<Key, Value> primary) {
         this.map = new HashMap<>();
         this.primary = primary;
+        this.removed = new HashSet<>();
     }
 
     @Override
@@ -37,6 +39,7 @@ class TransactionalRTree<Key extends BoundingBox, Value> implements NitriteRTree
         if (nitriteId != null) {
             SpatialKey spatialKey = getKey(key, nitriteId.getIdValue());
             map.remove(spatialKey);
+            removed.add(nitriteId);
         }
     }
 
@@ -51,8 +54,8 @@ class TransactionalRTree<Key extends BoundingBox, Value> implements NitriteRTree
             }
         }
 
-        RecordStream<NitriteId> primaryRecords = primary.findIntersectingKeys(key);
-        return RecordStream.fromCombined(primaryRecords, set);
+        return primary == null ? RecordStream.fromIterable(set)
+            : RecordStream.fromCombined(RecordStream.except(primary.findIntersectingKeys(key), removed), set);
     }
 
     @Override
@@ -66,8 +69,8 @@ class TransactionalRTree<Key extends BoundingBox, Value> implements NitriteRTree
             }
         }
 
-        RecordStream<NitriteId> primaryRecords = primary.findContainedKeys(key);
-        return RecordStream.fromCombined(primaryRecords, set);
+        return primary == null ? RecordStream.fromIterable(set)
+            : RecordStream.fromCombined(RecordStream.except(primary.findContainedKeys(key), removed), set);
     }
 
     @Override
@@ -110,6 +113,7 @@ class TransactionalRTree<Key extends BoundingBox, Value> implements NitriteRTree
     @Override
     public void close() {
         map.clear();
+        removed.clear();
     }
 
     @Override

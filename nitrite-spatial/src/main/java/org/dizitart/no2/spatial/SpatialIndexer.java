@@ -59,6 +59,11 @@ public class SpatialIndexer implements NitriteIndexer {
     }
 
     @Override
+    public NitriteIndexer newTransactionalIndexer() {
+        return getClass() == SpatialIndexer.class ? new SpatialIndexer() : null;
+    }
+
+    @Override
     public void validateIndex(Fields fields) {
         if (fields.getFieldNames().size() > 1) {
             throw new IndexingException("Spatial index can only be created on a single field");

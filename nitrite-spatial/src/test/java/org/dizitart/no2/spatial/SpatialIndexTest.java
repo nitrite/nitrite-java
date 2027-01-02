@@ -25,6 +25,8 @@ import org.dizitart.no2.filters.FluentFilter;
 import org.dizitart.no2.index.IndexOptions;
 import org.dizitart.no2.mvstore.MVStoreModule;
 import org.dizitart.no2.repository.Cursor;
+import org.dizitart.no2.transaction.Session;
+import org.dizitart.no2.transaction.Transaction;
 import org.junit.Test;
 import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.Geometry;
@@ -48,6 +50,35 @@ import static org.junit.Assert.*;
  * @author Anindya Chatterjee
  */
 public class SpatialIndexTest extends BaseSpatialTest {
+
+    @Test
+    public void testSpatialIndexUsesTransactionChanges() throws ParseException {
+        WKTReader reader = new WKTReader();
+        Geometry area = reader.read("POLYGON ((0 0, 0 5, 5 5, 5 0, 0 0))");
+        Geometry inside = reader.read("POINT (1 1)");
+        Geometry outside = reader.read("POINT (10 10)");
+        NitriteCollection places = db.getCollection("transactional-places");
+        places.createIndex(IndexOptions.indexOptions(SPATIAL_INDEX), "location");
+        places.insert(createDocument("name", "existing").put("location", inside));
+        try (Session session = db.createSession()) {
+            Transaction transaction = session.beginTransaction();
+            NitriteCollection transactional = transaction.getCollection("transactional-places");
+            assertEquals(1L, transactional.find(where("location").within(area)).size());
+            transactional.update(FluentFilter.where("name").eq("existing"), createDocument("location", outside));
+            assertEquals(0L, transactional.find(where("location").within(area)).size());
+            transactional.insert(createDocument("name", "new").put("location", inside));
+            assertEquals("new", transactional.find(where("location").within(area)).firstOrNull().get("name"));
+            assertEquals("existing", places.find(where("location").within(area)).firstOrNull().get("name"));
+            transaction.rollback();
+            assertEquals("existing", places.find(where("location").within(area)).firstOrNull().get("name"));
+
+            transaction = session.beginTransaction();
+            transaction.getCollection("transactional-places")
+                .insert(createDocument("name", "committed").put("location", inside));
+            transaction.commit();
+            assertEquals(2L, places.find(where("location").within(area)).size());
+        }
+    }
 
     @Test
     public void testIntersect() throws ParseException {

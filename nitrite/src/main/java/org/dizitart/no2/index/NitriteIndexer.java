@@ -48,6 +48,21 @@ public interface NitriteIndexer extends NitritePlugin {
     String getIndexType();
 
     /**
+     * The default implementation returns {@code null}. A built-in index type then uses its
+     * default transaction indexer. Other index types need to override this method to be
+     * available in transactions.
+     *
+     * <p>Overrides that supply an indexer must create a new instance with the same index type.
+     * Nitrite initializes that instance with the transaction's configuration and closes it
+     * with the transaction.
+     *
+     * @return {@code null} by default, or a new indexer supplied by an override
+     */
+    default NitriteIndexer newTransactionalIndexer() {
+        return null;
+    }
+
+    /**
      * Validates the given fields for indexing.
      *
      * @param fields the fields to be validated
