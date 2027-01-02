@@ -180,7 +180,7 @@ public class NitriteConfig implements AutoCloseable {
                 try {
                     indexer.close();
                 } catch (RuntimeException | Error cleanupFailure) {
-                    if (cleanupFailure != failure) {
+                    if (!Objects.equals(cleanupFailure, failure)) {
                         failure.addSuppressed(cleanupFailure);
                     }
                 }
