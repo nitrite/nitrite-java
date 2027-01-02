@@ -18,6 +18,7 @@ package org.dizitart.no2.rocksdb.formatter;
 
 
 import com.esotericsoftware.kryo.kryo5.Kryo;
+import com.esotericsoftware.kryo.kryo5.KryoException;
 import com.esotericsoftware.kryo.kryo5.Serializer;
 import com.esotericsoftware.kryo.kryo5.io.Input;
 import com.esotericsoftware.kryo.kryo5.io.Output;
@@ -35,6 +36,7 @@ import org.dizitart.no2.exceptions.NitriteSecurityException;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.lang.reflect.Constructor;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
@@ -63,6 +65,8 @@ public class KryoObjectFormatter implements ObjectFormatter {
      * Classes registered with {@link #registerSerializer(Class, Serializer)} are always readable.
      * Classes explicitly matched by the supplied patterns can be restored even when they lack
      * a no-argument constructor. Only supply patterns for trusted classes.
+     * In a native image, register eligible no-argument constructors for reflective invocation
+     * in the application's reachability metadata.
      *
      * @param allowedClasses extra ';'-separated patterns: {@code com.example.**} (package
      *                       and sub-packages), {@code com.example.*} (package) or a class name;
@@ -96,13 +100,12 @@ public class KryoObjectFormatter implements ObjectFormatter {
                 }
             });
             if ("runtime".equals(System.getProperty("org.graalvm.nativeimage.imagecode"))) {
-                // ReflectASM defines constructor accessor classes at runtime. Native Image
-                // can allocate the explicitly trusted types using reachability metadata.
+                // ReflectASM defines constructor accessor classes at runtime.
                 kryo.setInstantiatorStrategy(new InstantiatorStrategy() {
                     @Override
                     public <T> ObjectInstantiator<T> newInstantiatorOf(Class<T> type) {
                         return ObjectUtils.matchesClassPatterns(type.getName(), allowedClasses)
-                            ? new UnsafeFactoryInstantiator<>(type) : standard.newInstantiatorOf(type);
+                            ? nativeImageInstantiator(type) : standard.newInstantiatorOf(type);
                     }
                 });
             } else {
@@ -110,6 +113,23 @@ public class KryoObjectFormatter implements ObjectFormatter {
             }
         }
         registerInternalSerializers();
+    }
+
+    private static <T> ObjectInstantiator<T> nativeImageInstantiator(Class<T> type) {
+        Constructor<T> constructor;
+        try {
+            constructor = type.getDeclaredConstructor();
+        } catch (NoSuchMethodException e) {
+            return new UnsafeFactoryInstantiator<>(type);
+        }
+        constructor.setAccessible(true);
+        return () -> {
+            try {
+                return constructor.newInstance();
+            } catch (ReflectiveOperationException e) {
+                throw new KryoException("Error constructing " + type.getName(), e);
+            }
+        };
     }
 
     @Override

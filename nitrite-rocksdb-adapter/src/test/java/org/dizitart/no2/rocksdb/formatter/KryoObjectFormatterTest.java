@@ -23,6 +23,24 @@ public class KryoObjectFormatterTest {
         assertEquals("stored", decoded.value);
         KryoException rejected = assertThrows(KryoException.class, () -> defaults.decode(existing, document.getClass()));
         assertTrue(rejected.getMessage().contains("missing no-arg constructor"));
+
+        KryoObjectFormatter unrelated = new KryoObjectFormatter("com.example.Unrelated");
+        KryoException unmatched = assertThrows(KryoException.class, () -> unrelated.decode(existing, document.getClass()));
+        assertTrue(unmatched.getMessage().contains("missing no-arg constructor"));
+    }
+
+    @Test
+    public void runsTheNoArgumentConstructorForAnExplicitlyAllowedValue() {
+        Document document = Document.createDocument("value", new InitializedValue());
+        KryoObjectFormatter formatter = new KryoObjectFormatter(InitializedValue.class.getName());
+        byte[] existing = formatter.encode(document);
+
+        InitializedValue decoded = formatter.decode(existing, document.getClass()).get("value", InitializedValue.class);
+        assertEquals("initialized", decoded.transientValue);
+    }
+
+    private static final class InitializedValue implements Serializable {
+        private transient String transientValue = "initialized";
     }
 
     private static final class ConstructorOnlyValue implements Serializable {
