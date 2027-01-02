@@ -29,7 +29,12 @@ import org.dizitart.no2.index.fulltext.UniversalTextTokenizer;
 import org.dizitart.no2.store.memory.InMemoryStore;
 import org.junit.Test;
 
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
+
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
 import static org.dizitart.no2.collection.Document.createDocument;
 import static org.dizitart.no2.filters.FluentFilter.where;
 import static org.dizitart.no2.index.IndexOptions.indexOptions;
@@ -85,6 +90,73 @@ public class NitriteTransactionTest {
         @Override
         public NitriteIndexer newTransactionalIndexer() {
             return new FrenchIndexer();
+        }
+    }
+
+    @Test
+    public void closesTheTransactionIndexerOnceAfterCommit() {
+        TrackingIndexer child = new TrackingIndexer("tracking", type -> null);
+        TrackingIndexer primary = new TrackingIndexer(child.getIndexType(), type -> child);
+        try (Nitrite database = Nitrite.builder().loadModule(NitriteModule.module(primary)).openOrCreate();
+             Session session = database.createSession();
+             Transaction transaction = session.beginTransaction()) {
+            transaction.commit();
+            transaction.rollback();
+            transaction.close();
+
+            assertEquals(1, child.closeCount);
+            assertEquals(0, primary.closeCount);
+        }
+        assertEquals(1, child.closeCount);
+    }
+
+    @Test
+    public void closesCreatedTransactionIndexersWhenALaterFactoryFails() {
+        IllegalStateException failure = new IllegalStateException("second factory failed");
+        AtomicReference<TrackingIndexer> created = new AtomicReference<>();
+        Function<String, NitriteIndexer> factory = type -> {
+            if (created.get() != null) {
+                throw failure;
+            }
+            TrackingIndexer child = new TrackingIndexer(type, ignored -> null);
+            created.set(child);
+            return child;
+        };
+        TrackingIndexer first = new TrackingIndexer("first", factory);
+        TrackingIndexer second = new TrackingIndexer("second", factory);
+        try (Nitrite database = Nitrite.builder().loadModule(NitriteModule.module(first, second)).openOrCreate();
+             Session session = database.createSession()) {
+            assertSame(failure, assertThrows(IllegalStateException.class, session::beginTransaction));
+            assertEquals(1, created.get().closeCount);
+            assertEquals(0, first.closeCount);
+            assertEquals(0, second.closeCount);
+        }
+    }
+
+    private static final class TrackingIndexer extends NitriteTextIndexer {
+        private final String type;
+        private final Function<String, NitriteIndexer> transactionFactory;
+        private int closeCount;
+
+        private TrackingIndexer(String type, Function<String, NitriteIndexer> transactionFactory) {
+            this.type = type;
+            this.transactionFactory = transactionFactory;
+        }
+
+        @Override
+        public String getIndexType() {
+            return type;
+        }
+
+        @Override
+        public NitriteIndexer newTransactionalIndexer() {
+            return transactionFactory.apply(type);
+        }
+
+        @Override
+        public void close() {
+            closeCount++;
+            super.close();
         }
     }
 

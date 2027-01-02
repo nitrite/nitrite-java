@@ -278,6 +278,9 @@ class NitriteTransaction implements Transaction {
 
     @Override
     public synchronized void rollback() {
+        if (state == TransactionState.Closed) {
+            return;
+        }
         this.state = TransactionState.Aborted;
 
         for (Map.Entry<String, Stack<UndoEntry>> entry : undoRegistry.entrySet()) {
@@ -306,6 +309,9 @@ class NitriteTransaction implements Transaction {
 
     @Override
     public synchronized void close() {
+        if (state == TransactionState.Closed) {
+            return;
+        }
         try {
             state = TransactionState.Closed;
             for (TransactionContext context : contextMap.values()) {
