@@ -37,6 +37,7 @@ import org.dizitart.no2.store.NitriteRTree;
 import org.dizitart.no2.store.NitriteStore;
 import org.locationtech.jts.geom.Envelope;
 import org.locationtech.jts.geom.Geometry;
+import org.locationtech.jts.geom.Point;
 
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -138,7 +139,15 @@ public class SpatialIndex implements NitriteIndex {
 
         SpatialFilter spatialFilter = (SpatialFilter) filter;
         Geometry searchGeometry = spatialFilter.getValue();
-        BoundingBox boundingBox = fromGeometry(searchGeometry);
+        BoundingBox boundingBox;
+        if (filter instanceof GeoNearFilter) {
+            Envelope envelope = ((GeoNearFilter) filter).candidateEnvelope();
+            boundingBox = new BoundingBox(Math.nextDown((float) envelope.getMinX()),
+                Math.nextUp((float) envelope.getMaxX()), Math.nextDown((float) envelope.getMinY()),
+                Math.nextUp((float) envelope.getMaxY()));
+        } else {
+            boundingBox = fromGeometry(searchGeometry);
+        }
 
         if (filter instanceof WithinFilter) {
             // For Within/Near filters, we want points that intersect the search geometry
@@ -187,6 +196,9 @@ public class SpatialIndex implements NitriteIndex {
                 return searchGeometry == null;
             }
             
+            if (filter instanceof GeoNearFilter && storedGeometry instanceof Point) {
+                return ((GeoNearFilter) filter).matches((Point) storedGeometry);
+            }
             // Apply the appropriate JTS geometric operation based on filter type
             if (filter instanceof WithinFilter) {
                 // For Within and Near filters: the search geometry should contain the stored geometry

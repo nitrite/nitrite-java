@@ -24,8 +24,8 @@ import org.locationtech.jts.util.GeometricShapeFactory;
 /**
  * A spatial filter that finds geometries near a point within a specified distance.
  * 
- * <p>This filter automatically detects whether the coordinates are geographic (latitude/longitude)
- * or Cartesian, and applies the appropriate distance calculation:</p>
+ * <p>Points with Web Mercator SRID (EPSG:3857) use planar distance in coordinate units.
+ * For unlabelled coordinates the filter infers the distance units from the coordinate range:</p>
  * <ul>
  *   <li><strong>Geographic coordinates</strong> (within ±90° lat, ±180° lon): Uses geodesic distance
  *       on Earth's WGS84 ellipsoid, with distance specified in meters.</li>
@@ -43,32 +43,24 @@ import org.locationtech.jts.util.GeometricShapeFactory;
  * @author Anindya Chatterjee
  */
 class NearFilter extends WithinFilter {
+    private static final int WEB_MERCATOR = 3857;
+
     NearFilter(String field, Coordinate point, Double distance) {
-        super(field, createCircle(point, distance));
+        super(field, createCircle(point, distance, GeodesicUtils.isGeographic(point)));
     }
 
     NearFilter(String field, Point point, Double distance) {
-        super(field, createCircle(point.getCoordinate(), distance));
+        super(field, createCircle(point.getCoordinate(), distance,
+            point.getSRID() != WEB_MERCATOR && GeodesicUtils.isGeographic(point.getCoordinate())));
     }
 
-    private static Geometry createCircle(Coordinate center, double radiusMeters) {
+    private static Geometry createCircle(Coordinate center, double distance, boolean geographic) {
         GeometricShapeFactory shapeFactory = new GeometricShapeFactory();
         shapeFactory.setNumPoints(64);
         shapeFactory.setCentre(center);
         
-        // Determine if we're dealing with geographic coordinates (lat/long)
-        // or simple Cartesian coordinates
-        double radiusInDegrees;
-        if (GeodesicUtils.isGeographic(center)) {
-            // Convert meters to degrees accounting for Earth's curvature
-            radiusInDegrees = GeodesicUtils.metersToDegreesRadius(center, radiusMeters);
-        } else {
-            // For non-geographic coordinates, use the radius as-is
-            // This maintains backward compatibility with existing tests
-            radiusInDegrees = radiusMeters;
-        }
-        
-        shapeFactory.setSize(radiusInDegrees * 2);
+        double radius = geographic ? GeodesicUtils.metersToDegreesRadius(center, distance) : distance;
+        shapeFactory.setSize(radius * 2);
         return shapeFactory.createCircle();
     }
 

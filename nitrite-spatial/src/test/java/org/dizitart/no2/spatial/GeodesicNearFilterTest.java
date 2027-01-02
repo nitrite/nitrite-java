@@ -23,6 +23,7 @@ import org.dizitart.no2.filters.FluentFilter;
 import org.dizitart.no2.index.IndexOptions;
 import org.junit.Test;
 import org.locationtech.jts.geom.Coordinate;
+import org.locationtech.jts.geom.Envelope;
 import org.locationtech.jts.geom.Point;
 import org.locationtech.jts.io.ParseException;
 import org.locationtech.jts.io.WKTReader;
@@ -31,6 +32,7 @@ import static org.dizitart.no2.collection.Document.createDocument;
 import static org.dizitart.no2.spatial.SpatialFluentFilter.where;
 import static org.dizitart.no2.spatial.SpatialIndexer.SPATIAL_INDEX;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -41,6 +43,29 @@ import static org.junit.Assert.assertTrue;
  * @author Anindya Chatterjee
  */
 public class GeodesicNearFilterTest extends BaseSpatialTest {
+
+    @Test
+    public void testLocalCandidateEnvelopeBoundsLongitude() {
+        GeoNearFilter filter = new GeoNearFilter("location", new Coordinate(0.0, 45.0), 1000.0);
+        Envelope candidates = filter.candidateEnvelope();
+
+        assertTrue(candidates.covers(0.012, 45.0));
+        assertFalse(candidates.covers(90.0, 45.0));
+        assertTrue(candidates.covers(filter.getValue().getEnvelopeInternal()));
+    }
+
+    @Test
+    public void testNearFilterWithWebMercatorSrid() throws ParseException {
+        WKTReader reader = new WKTReader();
+        Point center = (Point) reader.read("POINT (10 10)");
+        center.setSRID(3857);
+        NitriteCollection collection = db.getCollection("projected_near_test");
+        collection.createIndex(IndexOptions.indexOptions(SPATIAL_INDEX), "location");
+        collection.insert(createDocument("location", reader.read("POINT (11 11)")),
+            createDocument("location", reader.read("POINT (30 30)")));
+
+        assertEquals(1, collection.find(where("location").near(center, 3.0)).size());
+    }
 
     @Test
     public void testNearFilterAtEquator() throws ParseException {

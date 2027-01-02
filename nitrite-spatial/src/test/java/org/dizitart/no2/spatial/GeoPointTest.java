@@ -16,6 +16,7 @@
 
 package org.dizitart.no2.spatial;
 
+import net.sf.geographiclib.Geodesic;
 import org.dizitart.no2.collection.Document;
 import org.dizitart.no2.collection.DocumentCursor;
 import org.dizitart.no2.collection.NitriteCollection;
@@ -144,6 +145,39 @@ public class GeoPointTest extends BaseSpatialTest {
         testCollection.remove(FluentFilter.where("name").eq("100km"));
     }
     
+    @Test
+    public void testGeoNearPointRadiusAndBoundary() {
+        NitriteCollection points = db.getCollection("geo_near_boundary");
+        points.createIndex(IndexOptions.indexOptions(SPATIAL_INDEX), "location");
+        GeoPoint center = new GeoPoint(80.0, 30.0);
+        GeoPoint boundary = new GeoPoint(80.0, 30.05);
+        points.insert(
+            createDocument("location", center),
+            createDocument("location", new GeoPoint(80.05, 30.0)),
+            createDocument("location", boundary)
+        );
+        double distance = Geodesic.WGS84.Inverse(80.0, 30.0, 80.0, 30.05).s12;
+
+        assertEquals(2, points.find(where("location").geoNear(center, distance)).size());
+        assertEquals(1, points.find(where("location").geoNear(center, Math.nextDown(distance))).size());
+        assertEquals(1, points.find(where("location").geoNear(center, 0.0)).size());
+    }
+
+    @Test
+    public void testGeoNearAcrossAntimeridianAndPole() {
+        NitriteCollection points = db.getCollection("geo_near_wrap");
+        points.createIndex(IndexOptions.indexOptions(SPATIAL_INDEX), "location");
+        points.insert(
+            createDocument("location", new GeoPoint(0.0, -179.99)),
+            createDocument("location", new GeoPoint(89.99, 180.0)),
+            createDocument("location", new GeoPoint(90.0, -180.0))
+        );
+
+        assertEquals(1, points.find(where("location").geoNear(new GeoPoint(0.0, 179.995), 2_000.0)).size());
+        assertEquals(2, points.find(where("location").geoNear(new GeoPoint(89.99, 0.0), 3_000.0)).size());
+        assertEquals(1, points.find(where("location").geoNear(new GeoPoint(90.0, 180.0), 0.0)).size());
+    }
+
     @Test
     public void testGeoNearFilterWithCoordinate() {
         NitriteCollection testCollection = db.getCollection("geo_near_coord_test");

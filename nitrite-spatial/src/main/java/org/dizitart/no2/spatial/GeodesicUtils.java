@@ -34,6 +34,10 @@ import org.locationtech.jts.geom.Coordinate;
  */
 class GeodesicUtils {
     private static final Geodesic WGS84 = Geodesic.WGS84;
+
+    static double distanceMeters(Coordinate from, Coordinate to) {
+        return WGS84.Inverse(from.getY(), from.getX(), to.getY(), to.getX()).s12;
+    }
     
     /**
      * Determines if coordinates appear to be geographic (lat/long) rather than Cartesian.

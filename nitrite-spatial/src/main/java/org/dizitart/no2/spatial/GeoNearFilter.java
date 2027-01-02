@@ -17,7 +17,9 @@
 package org.dizitart.no2.spatial;
 
 import org.locationtech.jts.geom.Coordinate;
+import org.locationtech.jts.geom.Envelope;
 import org.locationtech.jts.geom.Geometry;
+import org.locationtech.jts.geom.Point;
 import org.locationtech.jts.util.GeometricShapeFactory;
 
 /**
@@ -36,9 +38,8 @@ import org.locationtech.jts.util.GeometricShapeFactory;
  * 
  * <p><strong>Distance Units:</strong> The distance parameter must be in meters.</p>
  * 
- * <p><strong>Accuracy:</strong> This filter uses two-pass query execution for accurate results:
- * Phase 1 performs a fast R-tree bounding box search, and Phase 2 refines results using
- * precise JTS geometric operations to eliminate false positives.</p>
+ * <p>Point values are matched by WGS84 geodesic distance after the R-tree search.
+ * Other geometries retain the approximate circle containment check.</p>
  * 
  * @since 4.3.3
  * @author Anindya Chatterjee
@@ -46,6 +47,10 @@ import org.locationtech.jts.util.GeometricShapeFactory;
  * @see NearFilter
  */
 class GeoNearFilter extends WithinFilter {
+    // On WGS84, both the meridional scale and the equatorial longitude scale exceed 110 km per degree.
+    private static final double MIN_METERS_PER_DEGREE = 110_000.0;
+    private final Coordinate center;
+    private final double distanceMeters;
     
     /**
      * Creates a filter to find geometries near a GeoPoint.
@@ -55,7 +60,7 @@ class GeoNearFilter extends WithinFilter {
      * @param distanceMeters the maximum distance in meters
      */
     GeoNearFilter(String field, GeoPoint point, Double distanceMeters) {
-        super(field, createGeodesicCircle(point.getCoordinate(), distanceMeters));
+        this(field, new Coordinate(point.getLongitude(), point.getLatitude()), distanceMeters);
     }
     
     /**
@@ -68,26 +73,47 @@ class GeoNearFilter extends WithinFilter {
      * @throws IllegalArgumentException if coordinates are not valid geographic coordinates
      */
     GeoNearFilter(String field, Coordinate point, Double distanceMeters) {
-        super(field, createGeodesicCircle(validateAndGetCoordinate(point), distanceMeters));
+        super(field, createGeodesicCircle(point, distanceMeters));
+        this.center = point.copy();
+        this.distanceMeters = distanceMeters;
     }
     
-    private static Coordinate validateAndGetCoordinate(Coordinate coord) {
-        double lat = coord.getY();
-        double lon = coord.getX();
-        
-        if (lat < -90.0 || lat > 90.0) {
-            throw new IllegalArgumentException(
-                "GeoNearFilter requires valid latitude (-90 to 90), got: " + lat);
+    Envelope candidateEnvelope() {
+        double latitudeDelta = distanceMeters / MIN_METERS_PER_DEGREE;
+        double south = Math.max(-90.0, center.getY() - latitudeDelta);
+        double north = Math.min(90.0, center.getY() + latitudeDelta);
+        double highestLatitude = Math.max(-south, north);
+        double west = -180.0;
+        double east = 180.0;
+        if (highestLatitude < 90.0) {
+            // The shortest path stays inside the latitude band. Use its smallest longitude scale.
+            double longitudeScale = MIN_METERS_PER_DEGREE * Math.cos(Math.toRadians(highestLatitude));
+            double longitudeDelta = distanceMeters / longitudeScale;
+            double localWest = center.getX() - longitudeDelta;
+            double localEast = center.getX() + longitudeDelta;
+            if (localWest > -180.0 && localEast < 180.0) {
+                west = localWest;
+                east = localEast;
+            }
         }
-        if (lon < -180.0 || lon > 180.0) {
-            throw new IllegalArgumentException(
-                "GeoNearFilter requires valid longitude (-180 to 180), got: " + lon);
-        }
-        
-        return coord;
+        Envelope envelope = new Envelope(west, east, south, north);
+        envelope.expandToInclude(getValue().getEnvelopeInternal());
+        return envelope;
+    }
+
+    boolean matches(Point point) {
+        Coordinate coordinate = point.getCoordinate();
+        return coordinate != null && GeodesicUtils.isGeographic(coordinate)
+            && GeodesicUtils.distanceMeters(center, coordinate) <= distanceMeters;
     }
     
     private static Geometry createGeodesicCircle(Coordinate center, double radiusMeters) {
+        if (!GeodesicUtils.isGeographic(center)) {
+            throw new IllegalArgumentException("GeoNearFilter requires valid geographic coordinates: " + center);
+        }
+        if (!Double.isFinite(radiusMeters) || radiusMeters < 0.0) {
+            throw new IllegalArgumentException("GeoNearFilter requires a finite, non-negative distance: " + radiusMeters);
+        }
         GeometricShapeFactory shapeFactory = new GeometricShapeFactory();
         shapeFactory.setNumPoints(64);
         shapeFactory.setCentre(center);
