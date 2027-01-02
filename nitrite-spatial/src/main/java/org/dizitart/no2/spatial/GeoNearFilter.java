@@ -47,8 +47,8 @@ import org.locationtech.jts.util.GeometricShapeFactory;
  * @see NearFilter
  */
 class GeoNearFilter extends WithinFilter {
-    // The minimum WGS84 meridional distance per degree of latitude exceeds 110 km.
-    private static final double MIN_METERS_PER_DEGREE_LATITUDE = 110_000.0;
+    // On WGS84, both the meridional scale and the equatorial longitude scale exceed 110 km per degree.
+    private static final double MIN_METERS_PER_DEGREE = 110_000.0;
     private final Coordinate center;
     private final double distanceMeters;
     
@@ -79,11 +79,24 @@ class GeoNearFilter extends WithinFilter {
     }
     
     Envelope candidateEnvelope() {
-        double latitudeDelta = distanceMeters / MIN_METERS_PER_DEGREE_LATITUDE;
+        double latitudeDelta = distanceMeters / MIN_METERS_PER_DEGREE;
         double south = Math.max(-90.0, center.getY() - latitudeDelta);
         double north = Math.min(90.0, center.getY() + latitudeDelta);
-        // Include all longitudes to cover points across the antimeridian and either pole.
-        Envelope envelope = new Envelope(-180.0, 180.0, south, north);
+        double highestLatitude = Math.max(-south, north);
+        double west = -180.0;
+        double east = 180.0;
+        if (highestLatitude < 90.0) {
+            // The shortest path stays inside the latitude band. Use its smallest longitude scale.
+            double longitudeScale = MIN_METERS_PER_DEGREE * Math.cos(Math.toRadians(highestLatitude));
+            double longitudeDelta = distanceMeters / longitudeScale;
+            double localWest = center.getX() - longitudeDelta;
+            double localEast = center.getX() + longitudeDelta;
+            if (localWest > -180.0 && localEast < 180.0) {
+                west = localWest;
+                east = localEast;
+            }
+        }
+        Envelope envelope = new Envelope(west, east, south, north);
         envelope.expandToInclude(getValue().getEnvelopeInternal());
         return envelope;
     }
