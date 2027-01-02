@@ -337,16 +337,26 @@ public class ObjectUtils {
         if (element.startsWith("[")) return true;
 
         // java.util.Calendar writes its time zone as a sun.util.calendar.ZoneInfo
-        String patterns = "org.dizitart.no2.**;java.**;sun.util.calendar.ZoneInfo;kotlin.collections.**"
-            + (allowedClasses == null || allowedClasses.isEmpty() ? "" : ";" + allowedClasses);
+        return matchesClassPatterns(element, "org.dizitart.no2.**;java.**;sun.util.calendar.ZoneInfo;kotlin.collections.**")
+            || matchesClassPatterns(element, allowedClasses);
+    }
+
+    /**
+     * Checks a class name against explicitly supplied deserialization patterns.
+     * @param className the class name
+     * @param patterns extra semicolon-separated patterns, or null
+     * @return whether a pattern matches the class
+     */
+    public static boolean matchesClassPatterns(String className, String patterns) {
+        if (patterns == null || patterns.isEmpty()) return false;
         for (String pattern : patterns.split(";")) {
             pattern = pattern.trim();
             if (pattern.endsWith(".**")) {
-                if (element.startsWith(pattern.substring(0, pattern.length() - 2))) return true;
+                if (className.startsWith(pattern.substring(0, pattern.length() - 2))) return true;
             } else if (pattern.endsWith(".*")) {
                 String pkg = pattern.substring(0, pattern.length() - 1);
-                if (element.startsWith(pkg) && element.indexOf('.', pkg.length()) < 0) return true;
-            } else if (element.equals(pattern)) {
+                if (className.startsWith(pkg) && className.indexOf('.', pkg.length()) < 0) return true;
+            } else if (className.equals(pattern)) {
                 return true;
             }
         }
